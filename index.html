@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Belgian Electricity Demand</title>
+<meta name="description" content="Project Advanced Mathematics: how temperature and time of day affect Belgian electricity demand, and whether a simple linear model can predict it.">
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --text: #1d2330;
+    --muted: #5b6475;
+    --line: #e2e6ec;
+    --accent: #1f6fb2;
+    --accent-soft: #e8f1fa;
+    --warm: #d9661f;
+    --warm-soft: #fdf0e7;
+    --good: #2e8b57;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #11151c;
+      --card: #1a2029;
+      --text: #e7ebf1;
+      --muted: #a3adbd;
+      --line: #2c3440;
+      --accent: #5aa6e6;
+      --accent-soft: #1b2b3b;
+      --warm: #f0955a;
+      --warm-soft: #33241a;
+      --good: #5cc98b;
+    }
+    .figure img { background: #fff; }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 70px; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 17px; line-height: 1.65;
+  }
+  a { color: var(--accent); }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 0 16px; }
+
+  /* Top navigation */
+  nav {
+    position: sticky; top: 0; z-index: 10;
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+  }
+  nav .wrap { display: flex; gap: 4px; overflow-x: auto; padding-top: 10px; padding-bottom: 10px; scrollbar-width: none; }
+  nav .wrap::-webkit-scrollbar { display: none; }
+  nav a {
+    flex: none; text-decoration: none; color: var(--muted); font-size: 14px; font-weight: 600;
+    padding: 6px 12px; border-radius: 999px; white-space: nowrap;
+  }
+  nav a:hover, nav a.active { background: var(--accent-soft); color: var(--accent); }
+
+  /* Hero */
+  header.hero { padding: 48px 0 24px; }
+  .tag { display: inline-block; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+  h1 { font-size: clamp(30px, 6vw, 44px); line-height: 1.15; margin: 8px 0 12px; }
+  .lead { font-size: 19px; color: var(--muted); margin: 0 0 20px; }
+  .question {
+    background: var(--accent-soft); border-left: 5px solid var(--accent);
+    padding: 16px 20px; border-radius: 0 var(--radius) var(--radius) 0;
+    font-size: 19px; font-weight: 600;
+  }
+  .meta { font-size: 14px; color: var(--muted); margin-top: 14px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px; text-decoration: none; font-weight: 600; font-size: 15px;
+    padding: 9px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text);
+  }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* Key numbers */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 28px 0 8px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+  .stat b { display: block; font-size: 26px; line-height: 1.2; color: var(--accent); }
+  .stat span { font-size: 14px; color: var(--muted); }
+
+  /* Sections */
+  section { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 26px 24px; margin: 22px 0; }
+  h2 { font-size: 25px; margin: 0 0 4px; line-height: 1.25; }
+  .num { color: var(--accent); margin-right: 8px; }
+  .short { font-size: 13px; font-weight: 700; color: var(--good); text-transform: uppercase; letter-spacing: .05em; margin: 14px 0 2px; }
+  h3 { font-size: 19px; margin: 22px 0 6px; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 4px 0; }
+  code { background: var(--bg); border: 1px solid var(--line); padding: 1px 6px; border-radius: 6px; font-size: .9em; }
+
+  /* Expandable "more detail" */
+  details { margin-top: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+  summary {
+    cursor: pointer; list-style: none; padding: 12px 16px; font-weight: 650; color: var(--accent);
+    display: flex; align-items: center; gap: 10px;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "+"; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-soft); font-weight: 800; flex: none; }
+  details[open] summary::before { content: "\2212"; }
+  details > div { padding: 0 18px 14px; }
+
+  .formula {
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px 14px; margin: 10px 0; font-family: "Cambria Math", Georgia, serif; font-size: 18px;
+    overflow-x: auto; text-align: center;
+  }
+
+  /* Steps */
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 14px 0; padding: 0; list-style: none; counter-reset: s; }
+  .steps li { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 0; font-size: 15px; counter-increment: s; }
+  .steps li::before { content: counter(s); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; font-size: 13px; margin-bottom: 6px; }
+
+  /* Figures */
+  .figure { margin: 18px 0; }
+  .figure img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; display: block; }
+  .figure figcaption { font-size: 15px; color: var(--muted); margin-top: 8px; }
+  .figure figcaption a { font-weight: 600; }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; margin: 12px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 9px 10px; text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+  td b { color: var(--accent); }
+
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0; }
+  .box { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .box h4 { margin: 0 0 4px; font-size: 16px; }
+  .box p { margin: 0; font-size: 15px; }
+  @media (max-width: 600px) {
+    body { font-size: 16px; }
+    section { padding: 20px 16px; }
+    .two { grid-template-columns: 1fr; }
+    header.hero { padding-top: 32px; }
+  }
+
+  footer { color: var(--muted); font-size: 14px; padding: 20px 0 48px; text-align: center; }
+</style>
+</head>
+<body>
+
+<nav aria-label="Sections">
+  <div class="wrap">
+    <a href="#question">Question</a>
+    <a href="#data">Data</a>
+    <a href="#analysis1">Analysis 1</a>
+    <a href="#analysis2">Analysis 2</a>
+    <a href="#interpretation">Interpretation</a>
+    <a href="#limits">Limitations</a>
+    <a href="#conclusion">Conclusion</a>
+    <a href="#reproduce">Reproduce</a>
+    <a href="#glossary">Glossary</a>
+  </div>
+</nav>
+
+<div class="wrap">
+
+<header class="hero">
+  <span class="tag">Project Advanced Mathematics · 2026</span>
+  <h1>What drives Belgian electricity demand?</h1>
+  <p class="lead">A look at two years of hourly electricity use in Belgium: when do we use the most power, how much does the weather matter, and can a simple formula predict it?</p>
+  <div class="question">How do temperature and the time of day affect electricity demand in Belgium, and can a simple model predict it?</div>
+  <p class="meta">By Ilias · Data: Elia and Open-Meteo, 2023 to 2024 · Analysis in Python</p>
+  <div class="btns">
+    <a class="btn primary" href="https://github.com/mins51/advanced-math-project">View code and data on GitHub</a>
+    <a class="btn" href="#conclusion">Jump to the answer</a>
+  </div>
+
+  <div class="stats" aria-label="Key numbers">
+    <div class="stat"><b>17,542</b><span>hours of data (2023 and 2024)</span></div>
+    <div class="stat"><b>&minus;0.28</b><span>correlation between demand and temperature</span></div>
+    <div class="stat"><b>0.78</b><span>R², share of 2024 demand the model explains</span></div>
+    <div class="stat"><b>625 MW</b><span>typical hourly error of the model (RMSE)</span></div>
+    <div class="stat"><b>&minus;98 MW</b><span>less demand for every 1 °C warmer</span></div>
+  </div>
+  <p class="meta">How to read this page: every section starts with a short, simple explanation. Open a <b style="color:var(--accent)">+ More detail</b> box to see the method and the maths behind it.</p>
+</header>
+
+<!-- 1. QUESTION -->
+<section id="question">
+  <h2><span class="num">1</span>The question and why it matters</h2>
+  <p class="short">In short</p>
+  <p>Electricity is hard to store, so the grid must produce exactly as much power as people use, every second. If we understand <b>when</b> Belgium uses more electricity and <b>how much the weather pushes it up or down</b>, it becomes easier to plan power plants, imports and batteries. I wanted to find out how much of the demand can be explained by just two simple things: the clock and the thermometer.</p>
+  <details>
+    <summary>More detail: why this topic</summary>
+    <div>
+      <p>As an energy engineering student, I see the balance between supply and demand as one of the central problems of the energy transition. With more solar and wind power, production depends on the weather, so it matters even more to know what demand will be. Grid operators like Elia make demand forecasts every day. This project builds a very simple version of such a forecast to see how far basic mathematics can get.</p>
+      <p>The question has two parts, and each part matches one analysis:</p>
+      <ul>
+        <li><b>"How do temperature and time of day affect demand?"</b> → Analysis 1 describes the daily pattern and measures the link with temperature.</li>
+        <li><b>"Can a simple model predict it?"</b> → Analysis 2 builds a prediction formula and tests it on a year it has never seen.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<!-- 2. DATA -->
+<section id="data">
+  <h2><span class="num">2</span>The data</h2>
+  <p class="short">In short</p>
+  <p>I combined two free, public datasets for the years 2023 and 2024:</p>
+  <div class="two">
+    <div class="box">
+      <h4>Electricity demand</h4>
+      <p><b>Elia</b>, the Belgian grid operator. Dataset <code>ods001</code>, "Measured and forecasted total load", one value every 15 minutes. <a href="https://opendata.elia.be">opendata.elia.be</a></p>
+    </div>
+    <div class="box">
+      <h4>Temperature</h4>
+      <p><b>Open-Meteo</b> historical weather archive. Hourly air temperature at 2 m height in Brussels (50.85 N, 4.35 E). <a href="https://open-meteo.com">open-meteo.com</a></p>
+    </div>
+  </div>
+  <p>After cleaning, the final dataset has <b>17,542 rows</b>: one row per hour, with the time, the demand in megawatts (MW) and the temperature in °C. There are no missing values. Average demand is about <b>9,100 MW</b>.</p>
+  <details>
+    <summary>More detail: how the data was collected and cleaned</summary>
+    <div>
+      <ol class="steps">
+        <li><b>Download</b> the Elia demand data as CSV (<code>ods001.csv</code>) and the Open-Meteo temperatures (<code>temperature.csv</code>).</li>
+        <li><b>Fix the time</b>: convert all times to Brussels local time, so that "8 h" really means 8 in the morning.</li>
+        <li><b>Hourly averages</b>: Elia gives 4 values per hour (every 15 min). I took their average to get 1 value per hour, like the weather data.</li>
+        <li><b>Merge</b>: join the two tables on the same hour and keep only hours where both values exist.</li>
+        <li><b>Save</b> the clean table as <code>belgium_demand_temperature.csv</code>.</li>
+      </ol>
+      <p>All steps are done in Python with the <code>pandas</code> library, in the notebook <code>analysis.ipynb</code>. Two years contain 17,544 hours; only 2 were lost in the merge, so the dataset is practically complete.</p>
+      <p><b>What is MW?</b> A megawatt is a unit of power (energy per unit of time). An average of 9,100 MW means Belgium uses about 9.1 GW at any moment.</p>
+    </div>
+  </details>
+</section>
+
+<!-- 3. ANALYSIS 1 -->
+<section id="analysis1">
+  <h2><span class="num">3</span>Analysis 1: the daily rhythm of demand</h2>
+  <p class="short">In short</p>
+  <p>For every hour of the day (0 to 23) I calculated the <b>average demand</b>, once for weekdays and once for weekends. This shows the typical "shape" of a day. I also calculated the <b>correlation</b> between demand and temperature.</p>
+
+  <figure class="figure">
+    <img src="figure1_hourly_profile.png" alt="Line chart: average Belgian electricity demand for each hour of the day. The weekday line is low at night, peaks near 10,500 MW at 11 h and again around 18 h. The weekend line is 1,000 to 1,500 MW lower during the day.">
+    <figcaption><b>Figure 1.</b> Average electricity demand in Belgium for each hour of the day, weekdays vs weekends (2023 to 2024). <a href="figure1_hourly_profile.pdf">Download PDF</a></figcaption>
+  </figure>
+
+  <h3>What we see</h3>
+  <ul>
+    <li><b>Night low:</b> about <b>7,600 MW at 3 h</b>. Most people sleep and most businesses are closed.</li>
+    <li><b>Weekday peak:</b> about <b>10,500 MW at 11 h</b>. Offices, shops, schools and factories are all running.</li>
+    <li><b>Second peak around 18 h</b>: people come home, cook and switch on lights.</li>
+    <li><b>Weekends</b> are about <b>1,000 to 1,500 MW lower</b> during the day, because many workplaces are closed. At night the two lines are almost the same.</li>
+    <li><b>Correlation with temperature: &minus;0.28</b>. Colder hours tend to have a bit higher demand, but on its own the link is weak.</li>
+  </ul>
+
+  <details>
+    <summary>More detail: the method and what correlation means</summary>
+    <div>
+      <h3>Averaging per hour</h3>
+      <p>I grouped all 17,542 rows by two labels: the hour of the day (0 to 23) and whether the day is a weekday (Monday to Friday) or a weekend day (Saturday, Sunday). For each group I took the mean demand. A weekday group contains about 520 values (two years of weekdays), so random day-to-day noise averages out and the typical pattern remains.</p>
+      <h3>Correlation coefficient</h3>
+      <p>The (Pearson) correlation <i>r</i> measures how well two quantities follow a straight-line relationship. It is always between &minus;1 and +1:</p>
+      <ul>
+        <li><b>+1</b>: when one goes up, the other always goes up along a straight line.</li>
+        <li><b>&minus;1</b>: when one goes up, the other always goes down along a straight line.</li>
+        <li><b>0</b>: no straight-line link.</li>
+      </ul>
+      <div class="formula">r = &Sigma;(x<sub>i</sub> &minus; x&#772;)(y<sub>i</sub> &minus; y&#772;) / &radic;[ &Sigma;(x<sub>i</sub> &minus; x&#772;)² · &Sigma;(y<sub>i</sub> &minus; y&#772;)² ]</div>
+      <p>Here <i>x</i> is temperature, <i>y</i> is demand and the bar means "average". In words: for each hour we check whether temperature and demand are both above (or both below) their average. If that happens often, <i>r</i> is positive; if one is usually above while the other is below, <i>r</i> is negative.</p>
+      <p><b>Our value r = &minus;0.28</b> is negative (colder means more demand) but weak. Why weak? Because the hour of the day causes much bigger swings (about 3,000 MW between night and the weekday peak) than temperature does. The correlation mixes all hours together, so the daily rhythm "hides" the temperature effect. That is the reason for Analysis 2: a model that compares the <b>same hour</b> on the <b>same type of day</b> can separate the two effects.</p>
+    </div>
+  </details>
+</section>
+
+<!-- 4. ANALYSIS 2 -->
+<section id="analysis2">
+  <h2><span class="num">4</span>Analysis 2: a simple prediction model</h2>
+  <p class="short">In short</p>
+  <p>I built a formula that guesses the demand from three things: <b>the hour of the day</b>, <b>whether it is a weekend</b>, and <b>the temperature</b>. The formula learned its numbers from <b>2023</b>, and then I tested it on <b>2024</b>, a year it had never seen.</p>
+  <div class="formula">demand &asymp; a<sub>hour</sub> + b · weekend + c · temperature</div>
+
+  <div class="table-wrap">
+    <table>
+      <tr><th>Result (test year 2024)</th><th>Value</th><th>What it means in plain words</th></tr>
+      <tr><td>R²</td><td><b>0.778</b></td><td>The model explains about 78% of the ups and downs in 2024 demand.</td></tr>
+      <tr><td>RMSE</td><td><b>625 MW</b></td><td>A typical hourly prediction is off by about 625 MW, around 7% of average demand.</td></tr>
+      <tr><td>Temperature effect c</td><td><b>&minus;98.4 MW/°C</b></td><td>One degree warmer means about 98 MW less demand, at the same hour and type of day.</td></tr>
+    </table>
+  </div>
+
+  <figure class="figure">
+    <img src="figure2_prediction.png" alt="Line chart of daily average demand in 2024: real demand (blue) and model prediction (orange) follow each other closely through the year, with the largest gap around New Year.">
+    <figcaption><b>Figure 2.</b> Daily average of the real demand (blue) and the model's prediction (orange) for the test year 2024. The model was trained on 2023 only. <a href="figure2_prediction.pdf">Download PDF</a></figcaption>
+  </figure>
+
+  <h3>What we see</h3>
+  <ul>
+    <li>The two lines follow each other well: the <b>weekly zigzag</b> (weekends lower) and the <b>seasons</b> (high in winter, low in summer) are both captured.</li>
+    <li>The biggest miss is <b>New Year and the Christmas period</b>: real demand drops, but the model does not know about holidays and predicts a normal working day.</li>
+    <li>On the <b>coldest days of January</b> real demand is higher than predicted, a hint that the effect of cold is stronger than a straight line.</li>
+  </ul>
+
+  <details>
+    <summary>More detail: linear regression and dummy variables</summary>
+    <div>
+      <h3>Linear regression (least squares)</h3>
+      <p>Linear regression looks for the numbers in the formula that make the predictions as close as possible to the real data. "As close as possible" means: make the <b>sum of the squared errors</b> as small as possible.</p>
+      <div class="formula">minimise &nbsp; &Sigma; ( y<sub>i</sub> &minus; &ycirc;<sub>i</sub> )²</div>
+      <p>Here <i>y<sub>i</sub></i> is the real demand in hour <i>i</i> and <i>&ycirc;<sub>i</sub></i> the predicted demand. Errors are squared so that positive and negative errors do not cancel out, and so that big errors count more. In matrix form the best coefficients solve the normal equations <i>X<sup>T</sup>X&beta; = X<sup>T</sup>y</i>, which Python (<code>scikit-learn</code>) solves for us.</p>
+
+      <h3>Dummy variables (0/1 switches)</h3>
+      <p>The hour of the day is not a normal number: 23 h is not "23 times more" than 1 h, and the daily curve goes up and down. So instead of one "hour" number, the model gets <b>a switch for each hour</b>. Only the switch of the current hour is 1; the others are 0. This gives every hour its own base level <i>a<sub>hour</sub></i>, so the model can follow the real daily shape from Figure 1.</p>
+      <p>The <b>weekend</b> variable is also a switch: 1 on Saturday and Sunday, 0 otherwise. Its coefficient <i>b</i> is how much lower demand is on a weekend day.</p>
+
+      <h3>The temperature coefficient</h3>
+      <p>The number <i>c</i> = &minus;98.4 MW/°C is the slope for temperature <b>when hour and day type are kept the same</b>. That is the key difference with the correlation of Analysis 1: the regression first accounts for the daily rhythm, then measures what is left for temperature. Between a winter day at 0 °C and a summer day at 25 °C, the model predicts a difference of about 25 × 98 &asymp; 2,500 MW.</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>More detail: how the model is tested (train/test, RMSE, R²)</summary>
+    <div>
+      <h3>Train on 2023, test on 2024</h3>
+      <p>If you test a model on the same data it learned from, it can look better than it really is (it may just "memorise" the data; this is called overfitting). So the model only saw 2023 while learning, and all scores above are computed on 2024. This is an honest check of how it would work on future data.</p>
+
+      <h3>RMSE (root mean squared error)</h3>
+      <div class="formula">RMSE = &radic;[ (1/n) &Sigma; ( y<sub>i</sub> &minus; &ycirc;<sub>i</sub> )² ]</div>
+      <p>Take every hourly error, square it, take the average, then take the square root to get back to MW. The result, <b>625 MW</b>, is the size of a "typical" error. Compared to the average demand of about 9,100 MW, that is roughly 7%.</p>
+
+      <h3>R² (coefficient of determination)</h3>
+      <div class="formula">R² = 1 &minus; &Sigma;( y<sub>i</sub> &minus; &ycirc;<sub>i</sub> )² / &Sigma;( y<sub>i</sub> &minus; y&#772; )²</div>
+      <p>The bottom part is how much demand varies around its average (the total variation). The top part is the variation the model fails to explain (its errors). R² = 1 would be a perfect model; R² = 0 would be no better than always guessing the average. Our <b>R² = 0.778</b> means the model explains about 78% of the variation in 2024.</p>
+    </div>
+  </details>
+</section>
+
+<!-- 5. INTERPRETATION -->
+<section id="interpretation">
+  <h2><span class="num">5</span>Interpretation</h2>
+  <p class="short">In short</p>
+  <p>Belgian electricity demand is driven <b>first by human activity</b> (time of day, working day or not) and <b>second by temperature</b>. The daily rhythm causes swings of about 3,000 MW. Temperature adds about 100 MW for every degree colder, which adds up to roughly 2,500 MW between a cold winter day and a warm summer day.</p>
+  <details>
+    <summary>More detail: connecting the two analyses</summary>
+    <div>
+      <ul>
+        <li><b>Analysis 1</b> shows that the clock matters most: demand follows our daily routine (sleep, work, evening at home), and weekends are clearly lower.</li>
+        <li>The weak correlation (&minus;0.28) could suggest that temperature hardly matters. <b>Analysis 2</b> shows that this is misleading: once the hour and day type are taken into account, temperature has a clear and steady effect of about &minus;98 MW per °C.</li>
+        <li>The negative sign makes physical sense: on cold days, electric heaters and heat pumps work harder, and winter days are darker so more lighting is used. Air conditioning is rare in Belgium, so warm summer days do not push demand up much.</li>
+        <li>With only these three ingredients, the model predicts a completely new year with R² = 0.778. That is good for such a simple formula, but the remaining 22% shows that other factors (holidays, sun, wind, economy) also matter.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<!-- 6. LIMITATIONS -->
+<section id="limits">
+  <h2><span class="num">6</span>Limitations</h2>
+  <p class="short">In short</p>
+  <p>The model is deliberately simple, so it misses some things:</p>
+  <ul>
+    <li><b>No holidays:</b> Christmas and New Year behave like weekends, but the model treats them as normal days.</li>
+    <li><b>Straight-line temperature effect:</b> in reality heating grows faster when it gets very cold.</li>
+    <li><b>No sun or wind:</b> rooftop solar panels lower the measured demand on sunny days.</li>
+    <li><b>One weather station</b> (Brussels) for the whole of Belgium, and <b>only two years</b> of data.</li>
+  </ul>
+  <details>
+    <summary>More detail: how the model could be improved</summary>
+    <div>
+      <ul>
+        <li><b>Add a holiday switch</b> (1 on public holidays and during the Christmas break). This would fix the largest errors in Figure 2.</li>
+        <li><b>Use "heating degrees"</b> instead of plain temperature, for example max(0, 15 &minus; T). This is 0 on warm days and grows as it gets colder, so it captures that heating only starts below a certain temperature.</li>
+        <li><b>Add solar radiation and wind</b>, since rooftop solar panels reduce the load Elia measures on sunny afternoons.</li>
+        <li><b>Use more years and more weather stations</b> (for example an average over several Belgian cities) for a more reliable result.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<!-- 7. CONCLUSION -->
+<section id="conclusion">
+  <h2><span class="num">7</span>Conclusion</h2>
+  <div class="question" style="font-size:17px;font-weight:500;margin-top:14px">
+    <b>Time of day</b> is the strongest driver of Belgian electricity demand: low at night (about 7,600 MW), highest on weekday late mornings (about 10,500 MW), and 1,000 to 1,500 MW lower on weekends.
+    <b>Temperature</b> has a clear second effect: about <b>98 MW less demand per °C warmer</b>.
+    And <b>yes</b>, a simple linear model with only these ingredients predicts a new year quite well (<b>R² = 0.778</b>, typical error <b>625 MW</b>), though it misses holidays and the coldest days.
+  </div>
+</section>
+
+<!-- 8. REPRODUCE -->
+<section id="reproduce">
+  <h2><span class="num">8</span>Files and how to reproduce</h2>
+  <p class="short">In short</p>
+  <p>Everything is in the public GitHub repository: <a href="https://github.com/mins51/advanced-math-project">github.com/mins51/advanced-math-project</a>. Open <code>analysis.ipynb</code> in Google Colab or Jupyter, put the CSV files next to it, and run all cells from top to bottom. It recreates the clean dataset, both analyses and both figures.</p>
+  <div class="table-wrap">
+    <table>
+      <tr><th>File</th><th>What it is</th></tr>
+      <tr><td><code>analysis.ipynb</code></td><td>Python notebook: data cleaning, both analyses, and the code that makes the figures</td></tr>
+      <tr><td><code>ods001.csv</code></td><td>Raw electricity demand data from Elia</td></tr>
+      <tr><td><code>temperature.csv</code></td><td>Raw temperature data from Open-Meteo</td></tr>
+      <tr><td><code>belgium_demand_temperature.csv</code></td><td>Clean hourly dataset (time, demand_MW, temperature), 17,542 rows</td></tr>
+      <tr><td><code>figure1_hourly_profile.pdf</code> / <code>.png</code></td><td>Figure 1: demand by hour, weekday vs weekend</td></tr>
+      <tr><td><code>figure2_prediction.pdf</code> / <code>.png</code></td><td>Figure 2: real vs predicted daily demand in 2024</td></tr>
+      <tr><td><code>index.html</code></td><td>This website</td></tr>
+      <tr><td><code>README.md</code></td><td>Summary of the project and the repository</td></tr>
+    </table>
+  </div>
+  <details>
+    <summary>More detail: tools used</summary>
+    <div>
+      <ul>
+        <li><b>Python</b> in Google Colab.</li>
+        <li><b>pandas</b> to load, clean, average and merge the data; <b>numpy</b> for calculations.</li>
+        <li><b>scikit-learn</b> (<code>LinearRegression</code>) for the regression model, RMSE and R².</li>
+        <li><b>matplotlib</b> to draw the figures and export them as PDF and PNG.</li>
+        <li>This website is a single HTML file hosted with GitHub Pages.</li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<!-- 9. GLOSSARY -->
+<section id="glossary">
+  <h2><span class="num">9</span>Glossary</h2>
+  <div class="table-wrap">
+    <table>
+      <tr><td><b>MW</b></td><td>Megawatt, a unit of power. 1,000 MW = 1 GW.</td></tr>
+      <tr><td><b>Load / demand</b></td><td>How much electrical power is being used at a moment.</td></tr>
+      <tr><td><b>Correlation (r)</b></td><td>Number from &minus;1 to +1 that shows how well two things follow a straight-line link.</td></tr>
+      <tr><td><b>Linear regression</b></td><td>Finding the formula numbers that make the squared prediction errors as small as possible.</td></tr>
+      <tr><td><b>Dummy variable</b></td><td>A 0/1 switch, for example "is it a weekend?".</td></tr>
+      <tr><td><b>Training / test data</b></td><td>The model learns from the training data (2023) and is scored on unseen test data (2024).</td></tr>
+      <tr><td><b>RMSE</b></td><td>The typical size of a prediction error, in the same unit as the data (MW).</td></tr>
+      <tr><td><b>R²</b></td><td>Share of the variation the model explains: 1 is perfect, 0 is useless.</td></tr>
+      <tr><td><b>Overfitting</b></td><td>When a model memorises its training data and then works badly on new data.</td></tr>
+    </table>
+  </div>
+</section>
+
+</div>
+
+<footer>
+  Project Advanced Mathematics · Ilias · 2026<br>
+  Data: <a href="https://opendata.elia.be">Elia Open Data</a> and <a href="https://open-meteo.com">Open-Meteo</a> · Code: <a href="https://github.com/mins51/advanced-math-project">GitHub repository</a>
+</footer>
+
+<script>
+  // Highlight the current section in the top menu while scrolling
+  const links = document.querySelectorAll('nav a');
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        links.forEach(l => l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id));
+      }
+    });
+  }, { rootMargin: '-40% 0px -55% 0px' });
+  document.querySelectorAll('section[id]').forEach(s => obs.observe(s));
+</script>
+</body>
+</html>
